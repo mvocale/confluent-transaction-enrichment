@@ -24,7 +24,7 @@ import org.slf4j.LoggerFactory;
  * Reads grounding requests from Kafka, calls Places / Vertex AI Search from inside the Google Cloud
  * perimeter and writes the answers to another topic.
  *
- * <p>Request : {"id":"r1","type":"places|search","query":"..."}
+ * <p>Request : {"id":"r1","type":"places|search|gemini","query":"..."}
  * <p>Response: {"id":"r1","type":"...","status":"OK|ERROR","error":"...", ...fields of the result}
  */
 public class App {
@@ -76,6 +76,7 @@ public class App {
       ObjectNode result = switch (type) {
         case "places" -> google.places(query);
         case "search" -> google.search(query);
+        case "gemini" -> google.gemini(query);
         default -> throw new IllegalArgumentException("unknown type: " + type);
       };
       out.put("status", "OK");

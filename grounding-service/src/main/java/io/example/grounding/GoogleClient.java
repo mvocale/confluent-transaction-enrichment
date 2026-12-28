@@ -63,6 +63,31 @@ class GoogleClient {
     return out;
   }
 
+  /**
+   * Extracts merchant, category and city from a bank causale with Gemini on Vertex AI, from inside the
+   * perimeter. An answer that is not valid JSON raises an error (the caller turns it into an ERROR answer).
+   */
+  ObjectNode gemini(String causale) throws IOException, InterruptedException {
+    String url = "https://" + cfg.vertexLocation() + "-aiplatform.googleapis.com/v1/projects/" + cfg.gcpProject()
+        + "/locations/" + cfg.vertexLocation() + "/publishers/google/models/" + cfg.geminiModel() + ":generateContent";
+    String prompt = "Estrai dalla causale bancaria un JSON con le chiavi merchant, categoria (una tra: supermercato, "
+        + "ristorazione, carburante, farmacia, shopping, altro) e citta. Rispondi solo con il JSON su una riga, "
+        + "senza altro testo. Causale: " + causale;
+    ObjectNode body = JSON.createObjectNode();
+    body.putArray("contents").addObject().put("role", "user").putArray("parts").addObject().put("text", prompt);
+    JsonNode res = send(base(url, body));
+    String text = res.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
+    var m = java.util.regex.Pattern.compile("\\{[^}]*\\}").matcher(text);
+    if (!m.find()) throw new IOException("AI_INVALID_JSON: " + abbreviate(text));
+    JsonNode j = JSON.readTree(m.group());
+    if (j.path("merchant").asText("").isEmpty()) throw new IOException("AI_INVALID_JSON: " + abbreviate(text));
+    ObjectNode out = JSON.createObjectNode();
+    out.put("merchant", j.path("merchant").asText(null));
+    out.put("category", j.path("categoria").asText(null));
+    out.put("city", j.path("citta").asText(null));
+    return out;
+  }
+
   private HttpRequest.Builder base(String url, JsonNode body) throws IOException {
     credentials.refreshIfExpired();
     return HttpRequest.newBuilder(URI.create(url))

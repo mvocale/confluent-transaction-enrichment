@@ -4,7 +4,8 @@ package io.example.grounding;
 record Config(
     String kafkaBootstrap, String kafkaApiKey, String kafkaApiSecret,
     String requestTopic, String responseTopic, String groupId,
-    String gcpProject, String gcpProjectNumber, String dataStoreId, int port) {
+    String gcpProject, String gcpProjectNumber, String dataStoreId,
+    String vertexLocation, String geminiModel, int port) {
 
   static Config fromEnv() {
     return new Config(
@@ -12,6 +13,7 @@ record Config(
         env("REQUEST_TOPIC", "grounding_request"), env("RESPONSE_TOPIC", "grounding_response"),
         env("GROUP_ID", "grounding-service"),
         req("GCP_PROJECT"), req("GCP_PROJECT_NUMBER"), env("DATA_STORE_ID", "tx-merchants-demo"),
+        env("VERTEX_LOCATION", "europe-west1"), env("GEMINI_MODEL", "gemini-2.5-flash"),
         Integer.parseInt(env("PORT", "8080")));
   }
 

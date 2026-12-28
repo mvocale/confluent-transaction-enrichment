@@ -13,7 +13,7 @@ Topic, schemi e statement Flink restano gli stessi anche quando, in futuro, il s
 
 ## Messaggi
 
-Richiesta: `{"id":"r1","type":"places|search","query":"Esselunga Milano"}`
+Richiesta: `{"id":"r1","type":"places|search|gemini","query":"Esselunga Milano"}`. Con `gemini` la `query` è la causale: la risposta contiene `merchant`, `category` e `city` (o un errore `AI_INVALID_JSON`).
 
 Risposta: `{"id":"r1","type":"places","status":"OK","hits":3,"name":"...","address":"...","types":"[...]"}`
 oppure `{"id":"r2","type":"search","status":"ERROR","error":"..."}`. La chiave del messaggio di risposta è l'`id`.
@@ -30,7 +30,7 @@ oppure `{"id":"r2","type":"search","status":"ERROR","error":"..."}`. La chiave d
 ## Configurazione (variabili d'ambiente)
 
 `KAFKA_BOOTSTRAP`, `KAFKA_API_KEY`, `KAFKA_API_SECRET`, `GCP_PROJECT`, `GCP_PROJECT_NUMBER` obbligatorie.
-`REQUEST_TOPIC` (`grounding_request`), `RESPONSE_TOPIC` (`grounding_response`), `GROUP_ID`, `DATA_STORE_ID`, `PORT` facoltative.
+`VERTEX_LOCATION` (`europe-west1`), `GEMINI_MODEL` (`gemini-2.5-flash`), `REQUEST_TOPIC` (`grounding_request`), `RESPONSE_TOPIC` (`grounding_response`), `GROUP_ID`, `DATA_STORE_ID`, `PORT` facoltative.
 
 ## Build e deploy
 
@@ -40,6 +40,8 @@ scripts/grounding-test.sh                           # richieste da Flink, rispos
 ```
 
 ## Esito delle prove
+
+- Il tipo `gemini` (Gemini su Vertex AI, dentro il perimetro) compila ma **non è stato provato end to end**: il ruolo `roles/aiplatform.user` per il service account e la disponibilità del modello nella location scelta vanno verificati.
 
 - Il percorso completo Flink → Kafka → Cloud Run → Places → Kafka → Flink funziona.
 - **Search da Cloud Run, nel progetto di prova, ha dato 403 VPC Service Controls**, come da Flink. Il progetto è protetto da un perimetro e l'identità del service account non è tra quelle ammesse: non basta essere "dentro" il progetto. Abbiamo provato anche l'uscita da una VPC con Private Google Access e DNS verso `private.googleapis.com` (`vpc_egress = true` nel Terraform): nel nostro progetto non ha cambiato il risultato.
