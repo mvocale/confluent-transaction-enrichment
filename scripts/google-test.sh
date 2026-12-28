@@ -6,7 +6,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$ROOT/scripts/env.sh"
 export GCP_PROJECT=${1:?usage: google-test.sh <project-id> [data-store-id]}
-export DATA_STORE_ID=${2:-tx-enrichment-merchants}
+export DATA_STORE_ID=${2:-tx-merchants-demo}
 export GCP_PROJECT_NUMBER=$(gcloud projects describe "$GCP_PROJECT" --format='value(projectNumber)')
 export GOOGLE_ACCESS_TOKEN=$(gcloud auth print-access-token)
 F="$ROOT/scripts/flink.py"; G="$ROOT/google/sql"; T=$(date +%H%M%S)

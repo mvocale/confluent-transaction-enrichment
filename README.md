@@ -17,6 +17,7 @@ I dati sono sintetici e vengono prodotti con [jr](https://jrnd.io).
 | Terraform (DDL Flink) | tabelle `raw_tx`, `enriched_tx`, `merchant_cache` (topic compattato), `dlq_tx`, `ai_out`, `probe`, `lat_out` |
 | Script | produzione dei dati con jr, avvio delle pipeline Flink via REST API, verifiche, stop |
 | Opzionale (Google) | datastore Vertex AI Search con merchant sintetici, chiamate a Places API e Vertex AI Search da Flink |
+| Opzionale (Cloud Run) | servizio Java (`grounding-service/`) che chiama Places e Vertex AI Search al posto di Flink, con richieste e risposte su topic |
 
 ## Prerequisiti
 
@@ -82,6 +83,20 @@ terraform -chdir=google/terraform destroy -var project_id=<project-id>
 
 Lo script di test usa il tuo token `gcloud` per creare una connessione REST di Flink e la elimina alla fine.
 
+## Servizio Cloud Run per Search e Places (opzionale)
+
+Se Vertex AI Search e Places sono dentro un perimetro VPC-SC, Flink non può chiamarli. In quel caso `grounding-service/` fa da intermediario:
+Flink scrive le richieste su un topic, il servizio le esegue con il proprio service account e risponde su un altro topic.
+Dettagli, formato dei messaggi e limiti in [grounding-service/README.md](grounding-service/README.md).
+
+```bash
+scripts/google-setup.sh   <project-id>     # datastore con i merchant sintetici
+scripts/grounding-deploy.sh <project-id>   # build, deploy su Cloud Run
+scripts/grounding-test.sh                  # Flink -> Kafka -> Cloud Run -> Places -> Kafka -> Flink
+```
+
+Esito nel progetto di prova: il percorso funziona con Places. Vertex AI Search ha risposto 403 VPC-SC anche da Cloud Run, quindi non è stato validato.
+
 ## Struttura
 
 ```
@@ -89,13 +104,15 @@ terraform/   ambiente, cluster, pool Flink, service account, API key, topic, DDL
 sql/         DDL (01-07) e statement delle pipeline (10-81)
 scripts/     env.sh, flink.py (client REST), produce.sh, demo.sh, stop-all.sh, google-*.sh
 producer/    template jr delle transazioni
-google/      Terraform e SQL della parte opzionale
+grounding-service/  servizio Java per Cloud Run (opzionale)
+google/      Terraform (datastore, Cloud Run, Secret Manager) e SQL della parte opzionale
 ```
 
 ## Sicurezza
 
 - Nessuna chiave nel repository: le credenziali arrivano da variabili d'ambiente e dall'output di Terraform, tenute solo in memoria.
 - `*.tfstate` e `*.tfvars` sono ignorati da git. Lo stato di Terraform contiene i secret delle API key: non committarlo.
+- Il secret di Kafka passa dallo stato di Terraform (Secret Manager): lo stato è locale e ignorato da git.
 - Il service account della demo ha il ruolo `EnvironmentAdmin` per semplicità. In produzione usare ruoli più stretti.
 
 ## Costi

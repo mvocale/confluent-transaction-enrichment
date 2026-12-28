@@ -143,6 +143,8 @@ locals {
     "05-ai-out"         = "${path.module}/../sql/05-ai-out.sql"
     "06-probe"          = "${path.module}/../sql/06-probe.sql"
     "07-lat-out"        = "${path.module}/../sql/07-lat-out.sql"
+    "08-grounding-req"  = "${path.module}/../sql/08-grounding-request.sql"
+    "09-grounding-resp" = "${path.module}/../sql/09-grounding-response.sql"
   }
 }
 
