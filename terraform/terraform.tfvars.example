@@ -1,0 +1,5 @@
+# Copy to terraform.tfvars (git-ignored) or use TF_VAR_* environment variables.
+# confluent_cloud_api_key    = "..."
+# confluent_cloud_api_secret = "..."
+prefix = "tx-enrichment"
+region = "europe-west8"

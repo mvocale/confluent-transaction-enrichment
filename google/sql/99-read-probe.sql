@@ -1,0 +1,1 @@
+SELECT SUBSTRING(val, 1, 300) FROM probe WHERE val LIKE '${PROBE_PREFIX} | %';

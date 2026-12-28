@@ -1,0 +1,11 @@
+[
+  {"id":"esselunga","structData":{"merchant":"ESSELUNGA","categoria":"supermercato","mcc":"5411"}},
+  {"id":"bar-centrale","structData":{"merchant":"BAR CENTRALE","categoria":"ristorazione","mcc":"5814"}},
+  {"id":"farmacia-san-marco","structData":{"merchant":"FARMACIA SAN MARCO","categoria":"farmacia","mcc":"5912"}},
+  {"id":"eni-station","structData":{"merchant":"ENI STATION","categoria":"carburante","mcc":"5541"}},
+  {"id":"amazon","structData":{"merchant":"AMAZON MARKETPLACE","categoria":"shopping","mcc":"5942"}},
+  {"id":"trattoria-da-gino","structData":{"merchant":"TRATTORIA DA GINO","categoria":"ristorazione","mcc":"5812"}},
+  {"id":"decathlon","structData":{"merchant":"DECATHLON","categoria":"shopping","mcc":"5941"}},
+  {"id":"osteria-2-ponti","structData":{"merchant":"OSTERIA 2 PONTI","categoria":"ristorazione","mcc":"5812"}},
+  {"id":"unes","structData":{"merchant":"UNES SUPERMERCATO","categoria":"supermercato","mcc":"5411"}}
+]
