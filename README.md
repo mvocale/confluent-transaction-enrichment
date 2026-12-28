@@ -118,3 +118,7 @@ google/      Terraform (datastore, Cloud Run, Secret Manager) e SQL della parte 
 ## Costi
 
 Cluster Standard e pool Flink hanno un costo orario. Eseguire `terraform destroy` a fine prova.
+
+## Licenza
+
+Apache License 2.0, vedi [LICENSE](LICENSE).
