@@ -30,7 +30,7 @@ oppure `{"id":"r2","type":"search","status":"ERROR","error":"..."}`. La chiave d
 ## Configurazione (variabili d'ambiente)
 
 `KAFKA_BOOTSTRAP`, `KAFKA_API_KEY`, `KAFKA_API_SECRET`, `GCP_PROJECT`, `GCP_PROJECT_NUMBER` obbligatorie.
-`VERTEX_LOCATION` (`europe-west1`), `GEMINI_MODEL` (`gemini-2.5-flash`), `REQUEST_TOPIC` (`grounding_request`), `RESPONSE_TOPIC` (`grounding_response`), `GROUP_ID`, `DATA_STORE_ID`, `PORT` facoltative.
+`VERTEX_LOCATION` (`europe-west8`), `GEMINI_MODEL` (`gemini-2.5-flash`), `REQUEST_TOPIC` (`grounding_request`), `RESPONSE_TOPIC` (`grounding_response`), `GROUP_ID`, `DATA_STORE_ID`, `PORT` facoltative.
 
 ## Build e deploy
 

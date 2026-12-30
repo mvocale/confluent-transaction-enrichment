@@ -75,11 +75,22 @@ class GoogleClient {
         + "senza altro testo. Causale: " + causale;
     ObjectNode body = JSON.createObjectNode();
     body.putArray("contents").addObject().put("role", "user").putArray("parts").addObject().put("text", prompt);
+    body.putObject("generationConfig").put("temperature", 0).put("responseMimeType", "application/json");
     JsonNode res = send(base(url, body));
     String text = res.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
+    return parseGemini(text);
+  }
+
+  /** Takes the first JSON object in the model answer (it may be wrapped in a code fence) and checks it. */
+  static ObjectNode parseGemini(String text) throws IOException {
     var m = java.util.regex.Pattern.compile("\\{[^}]*\\}").matcher(text);
     if (!m.find()) throw new IOException("AI_INVALID_JSON: " + abbreviate(text));
-    JsonNode j = JSON.readTree(m.group());
+    JsonNode j;
+    try {
+      j = JSON.readTree(m.group());
+    } catch (IOException e) {
+      throw new IOException("AI_INVALID_JSON: " + abbreviate(text));
+    }
     if (j.path("merchant").asText("").isEmpty()) throw new IOException("AI_INVALID_JSON: " + abbreviate(text));
     ObjectNode out = JSON.createObjectNode();
     out.put("merchant", j.path("merchant").asText(null));
