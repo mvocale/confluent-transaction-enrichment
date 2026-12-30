@@ -5,7 +5,7 @@ record Config(
     String kafkaBootstrap, String kafkaApiKey, String kafkaApiSecret,
     String requestTopic, String responseTopic, String groupId,
     String gcpProject, String gcpProjectNumber, String dataStoreId,
-    String vertexLocation, String geminiModel, int port) {
+    String vertexLocation, String geminiModel, int port, int concurrency) {
 
   static Config fromEnv() {
     return new Config(
@@ -14,7 +14,7 @@ record Config(
         env("GROUP_ID", "grounding-service"),
         req("GCP_PROJECT"), req("GCP_PROJECT_NUMBER"), env("DATA_STORE_ID", "tx-merchants-demo"),
         env("VERTEX_LOCATION", "europe-west8"), env("GEMINI_MODEL", "gemini-2.5-flash"),
-        Integer.parseInt(env("PORT", "8080")));
+        Integer.parseInt(env("PORT", "8080")), Integer.parseInt(env("CONCURRENCY", "8")));
   }
 
   private static String env(String k, String d) {

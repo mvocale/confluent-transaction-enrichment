@@ -22,6 +22,10 @@ oppure `{"id":"r2","type":"search","status":"ERROR","error":"..."}`. La chiave d
 
 - Consumer Kafka con commit manuale dopo la scrittura delle risposte: consegna at-least-once, una richiesta riletta produce la stessa risposta.
 - Producer idempotente con `acks=all`.
+- Le richieste di un lotto sono elaborate in parallelo (`CONCURRENCY`) e le risposte scritte nell'ordine di arrivo; con Places a circa 200 ms ogni istanza regge decine di richieste al secondo.
+- Chiusura ordinata su SIGTERM: termina il lotto in corso, scrive le risposte, fa il commit ed esce dal gruppo.
+- Nei log solo id, tipo ed esito (classe dell'errore e stato HTTP): mai il testo della richiesta o della risposta del modello.
+- Con `gemini` la risposta riporta anche `tokens_in` e `tokens_out`, per stimare il costo per transazione.
 - Retry con backoff esponenziale su 429 e 5xx (4 tentativi). Gli errori definitivi diventano una risposta `ERROR`, non bloccano il consumer.
 - Credenziali Google: Application Default Credentials del service account di Cloud Run. Il token si rinnova da solo.
 - Il secret di Kafka sta in Secret Manager. Nessuna chiave nel codice o nell'immagine.
@@ -30,7 +34,7 @@ oppure `{"id":"r2","type":"search","status":"ERROR","error":"..."}`. La chiave d
 ## Configurazione (variabili d'ambiente)
 
 `KAFKA_BOOTSTRAP`, `KAFKA_API_KEY`, `KAFKA_API_SECRET`, `GCP_PROJECT`, `GCP_PROJECT_NUMBER` obbligatorie.
-`VERTEX_LOCATION` (`europe-west8`), `GEMINI_MODEL` (`gemini-2.5-flash`), `REQUEST_TOPIC` (`grounding_request`), `RESPONSE_TOPIC` (`grounding_response`), `GROUP_ID`, `DATA_STORE_ID`, `PORT` facoltative.
+`VERTEX_LOCATION` (`europe-west8`), `GEMINI_MODEL` (`gemini-2.5-flash`), `REQUEST_TOPIC` (`grounding_request`), `RESPONSE_TOPIC` (`grounding_response`), `GROUP_ID`, `DATA_STORE_ID`, `PORT`, `CONCURRENCY` (8) facoltative.
 
 ## Build e deploy
 

@@ -78,7 +78,11 @@ class GoogleClient {
     body.putObject("generationConfig").put("temperature", 0).put("responseMimeType", "application/json");
     JsonNode res = send(base(url, body));
     String text = res.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
-    return parseGemini(text);
+    ObjectNode out = parseGemini(text);
+    JsonNode usage = res.path("usageMetadata");   // token counts, to price a transaction
+    out.put("tokens_in", usage.path("promptTokenCount").asInt(0));
+    out.put("tokens_out", usage.path("candidatesTokenCount").asInt(0));
+    return out;
   }
 
   /** Takes the first JSON object in the model answer (it may be wrapped in a code fence) and checks it. */

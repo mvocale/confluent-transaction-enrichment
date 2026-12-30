@@ -7,14 +7,22 @@ import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.errors.WakeupException;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.slf4j.Logger;
@@ -45,23 +53,57 @@ public class App {
     });
     health.start();
 
+    ExecutorService pool = Executors.newFixedThreadPool(cfg.concurrency());
     try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps(cfg));
          KafkaProducer<String, String> producer = new KafkaProducer<>(producerProps(cfg))) {
-      consumer.subscribe(List.of(cfg.requestTopic()));
-      LOG.info("Consuming {} and answering on {}", cfg.requestTopic(), cfg.responseTopic());
-      while (true) {
-        var records = consumer.poll(Duration.ofSeconds(1));
-        for (ConsumerRecord<String, String> rec : records) {
-          String answer = handle(rec.value(), google);
-          String id = idOf(rec.value());
-          producer.send(new ProducerRecord<>(cfg.responseTopic(), id, answer));
+      // SIGTERM (Cloud Run revision change, scale in): finish the batch in flight, commit, then leave the group.
+      Thread main = Thread.currentThread();
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        consumer.wakeup();
+        try {
+          main.join(8_000);
+        } catch (InterruptedException ignored) {
+          Thread.currentThread().interrupt();
         }
-        if (!records.isEmpty()) {
+      }));
+      consumer.subscribe(List.of(cfg.requestTopic()));
+      LOG.info("Consuming {} and answering on {} with {} workers", cfg.requestTopic(), cfg.responseTopic(), cfg.concurrency());
+      try {
+        while (true) {
+          var records = consumer.poll(Duration.ofSeconds(1));
+          if (records.isEmpty()) continue;
+          List<String> values = new ArrayList<>();
+          for (ConsumerRecord<String, String> rec : records) values.add(rec.value());
+          List<String> answers = processBatch(values, v -> handle(v, google), pool);
+          for (int i = 0; i < values.size(); i++) {
+            producer.send(new ProducerRecord<>(cfg.responseTopic(), idOf(values.get(i)), answers.get(i)));
+          }
           producer.flush();       // answers are durable before the offsets are committed
           consumer.commitSync();  // at-least-once: a replayed request produces the same answer
         }
+      } catch (WakeupException e) {
+        LOG.info("Shutting down");
+      }
+    } finally {
+      pool.shutdown();
+      health.stop(0);
+    }
+  }
+
+  /** Runs the handler on every request in parallel and returns the answers in the order of the requests. */
+  static List<String> processBatch(List<String> values, Function<String, String> handler, ExecutorService pool)
+      throws InterruptedException {
+    List<Future<String>> futures = new ArrayList<>();
+    for (String v : values) futures.add(pool.submit(() -> handler.apply(v)));
+    List<String> answers = new ArrayList<>();
+    for (Future<String> f : futures) {
+      try {
+        answers.add(f.get(5, TimeUnit.MINUTES));
+      } catch (ExecutionException | java.util.concurrent.TimeoutException e) {
+        answers.add("{\"status\":\"ERROR\",\"error\":\"" + e.getClass().getSimpleName() + "\"}");
       }
     }
+    return answers;
   }
 
   static String handle(String value, GoogleClient google) {
@@ -82,11 +124,18 @@ public class App {
       out.put("status", "OK");
       out.setAll(result);
     } catch (Exception e) {
-      LOG.warn("request failed: {}", e.toString());
+      LOG.warn("request failed: id={} type={} cause={}", out.path("id").asText("?"), out.path("type").asText("?"), reason(e));
       out.put("status", "ERROR").put("error", GoogleClient.abbreviate(e.toString()));
       if (!out.has("id")) out.put("id", idOf(value));
     }
     return out.toString();
+  }
+
+  /** Exception class and, for HTTP errors, the status: never the text of the request or of the model answer. */
+  static String reason(Exception e) {
+    String m = e.getMessage() == null ? "" : e.getMessage();
+    var x = java.util.regex.Pattern.compile("^(HTTP \\d+|AI_INVALID_JSON)").matcher(m);
+    return e.getClass().getSimpleName() + (x.find() ? " " + x.group(1) : "");
   }
 
   private static String idOf(String value) {
@@ -116,6 +165,7 @@ public class App {
     p.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false");
     p.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
     p.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, "20");
+    p.put(ConsumerConfig.MAX_POLL_INTERVAL_MS_CONFIG, "600000");
     return p;
   }
 

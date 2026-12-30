@@ -58,7 +58,7 @@ provider "google" {
 }
 
 resource "google_project_service" "apis" {
-  for_each           = toset(["discoveryengine.googleapis.com", "places.googleapis.com", "run.googleapis.com", "artifactregistry.googleapis.com", "cloudbuild.googleapis.com", "secretmanager.googleapis.com", "dns.googleapis.com", "compute.googleapis.com"])
+  for_each           = toset(["discoveryengine.googleapis.com", "places.googleapis.com", "run.googleapis.com", "artifactregistry.googleapis.com", "cloudbuild.googleapis.com", "secretmanager.googleapis.com", "dns.googleapis.com", "compute.googleapis.com", "aiplatform.googleapis.com"])
   service            = each.value
   disable_on_destroy = false
 }
@@ -96,6 +96,12 @@ resource "google_service_account" "grounding" {
 resource "google_project_iam_member" "search_viewer" {
   project = var.project_id
   role    = "roles/discoveryengine.viewer"
+  member  = "serviceAccount:${google_service_account.grounding.email}"
+}
+
+resource "google_project_iam_member" "vertex_user" {
+  project = var.project_id
+  role    = "roles/aiplatform.user"
   member  = "serviceAccount:${google_service_account.grounding.email}"
 }
 

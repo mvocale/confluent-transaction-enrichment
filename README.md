@@ -52,13 +52,16 @@ Per cambiare nome, region o dimensione del pool: `terraform/variables.tf` oppure
 | Riempimento della cache: una chiamata Gemini per merchant distinto | `sql/30-cache-fill.sql` | 9 merchant in `merchant_cache` |
 | DLQ: risposte non JSON instradate su `dlq_tx` | `sql/40-ai-out.sql`, `sql/41-dlq-routing.sql` | 6 righe nella DLQ (le causali con "BAR") |
 | Lookup sulla cache con il join snapshot | `sql/31-enrich-snapshot.sql` | 60 HIT, 0 MISS |
-| Replay da timestamp | `sql/60-replay.sql` | messaggi rielaborati dal punto scelto |
+| Replay da timestamp | `sql/60-replay.sql` | 60 messaggi distinti rielaborati (verificato dallo script) |
+
+A fine corsa lo script esegue i controlli (righe arricchite, merchant in cache, HIT e MISS, DLQ, replay) e termina con codice diverso da zero se uno fallisce.
 
 Altri file da usare a mano con `scripts/flink.py run <file> ...`:
 
-- `sql/50-latency.sql`: latenza end to end. Da avviare e poi seguire con `scripts/produce.sh`. Confrontare con `--prop kafka.consumer.isolation-level=read-uncommitted`.
+- `sql/32-miss-path.sql`, `sql/34-cache-from-response.sql`: percorso dei merchant nuovi. La prima transazione di un merchant sconosciuto chiede a Gemini (tipo `gemini` del servizio, id = chiave del merchant), tutte le transazioni in attesa si arricchiscono con la risposta e la cache si aggiorna. Provare con `TEMPLATE=producer/tx-new-merchants.json.tmpl scripts/produce.sh 12 2`. Serve traffico continuo: con poche transazioni su partizioni ferme il watermark non avanza.
+- Latenza, con `scripts/LatencyProbe.java` (Java 21, vedi l'intestazione del file): legge `lat_out` come consumer `read_committed` e `read_uncommitted` e stampa p50, p90, p99. `sql/50-latency.sql` misura il percorso con `AI_COMPLETE` su ogni riga, `sql/51-latency-hit.sql` il percorso con merchant in cache dopo l'ingest, `sql/52-latency-hit-single.sql` lo stesso in un solo statement.
 - `sql/70-snapshot-query.sql`: lettura limitata del contenuto, con `--prop sql.snapshot.mode=now`.
-- `sql/80-model.sql`, `sql/81-ml-predict.sql`: variante con modello registrato e `ML_PREDICT` (timeout, retry e parallelismo configurabili).
+- `sql/80-model.sql`, `sql/81-ml-predict.sql`: variante con modello registrato e `ML_PREDICT` (timeout, retry e parallelismo configurabili: con `max_parallelism` 20 la prova ha smaltito circa 7 righe al secondo, contro meno di 1 al secondo di `AI_COMPLETE` con la configurazione predefinita).
 
 ## Cose da sapere (emerse durante le prove)
 

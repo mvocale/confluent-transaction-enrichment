@@ -1,0 +1,11 @@
+{{/* Merchants that are not in the cache: used to exercise the miss path (sql/32-miss-path.sql). */}}
+{{$m := randoms "PAGAMENTO POS PANIFICIO ROSSI TORINO|PAGAMENTO POS LIBRERIA FELTRINELLI MILANO|PAGAMENTO POS GELATERIA FIOR DI LATTE BOLOGNA|PAGAMENTO POS FERRAMENTA BIANCHI PADOVA|PAGAMENTO POS CINEMA ODEON FIRENZE|PAGAMENTO POS TABACCHERIA DEL CORSO PALERMO"}}
+{
+  "transaction_id": "NM{{counter "txid" 1 1}}",
+  "account_id": "IT{{account 25}}",
+  "booking_ts": "{{format_timestamp now "2006-01-02T15:04:05Z"}}",
+  "amount": {{integer 1 25000}},
+  "currency": "EUR",
+  "channel": "{{randoms "POS|ONLINE|ATM|BONIFICO"}}",
+  "causale": "{{$m}} {{integer 100000 999999}} {{integer 1 28}}/12 CARTA *{{integer 1000 9999}}"
+}

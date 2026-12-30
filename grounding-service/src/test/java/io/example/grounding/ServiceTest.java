@@ -46,4 +46,48 @@ class ServiceTest {
     assertEquals("ERROR", garbage.get("status").asText());
     assertEquals("unknown", garbage.get("id").asText());
   }
+
+  @Test
+  void batchRunsInParallelAndKeepsTheOrder() throws Exception {
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+    try {
+      var values = java.util.List.of("a", "b", "c", "d", "e", "f", "g", "h");
+      long t0 = System.nanoTime();
+      var answers = App.processBatch(values, v -> {
+        try {
+          Thread.sleep(300);
+        } catch (InterruptedException e) {
+          throw new RuntimeException(e);
+        }
+        return v.toUpperCase();
+      }, pool);
+      long ms = (System.nanoTime() - t0) / 1_000_000;
+      assertEquals(java.util.List.of("A", "B", "C", "D", "E", "F", "G", "H"), answers);
+      assertTrue(ms < 1_200, "expected parallel execution, took " + ms + " ms");
+    } finally {
+      pool.shutdown();
+    }
+  }
+
+  @Test
+  void aFailingHandlerDoesNotLoseTheBatch() throws Exception {
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+    try {
+      var answers = App.processBatch(java.util.List.of("ok", "boom"), v -> {
+        if (v.equals("boom")) throw new IllegalStateException("x");
+        return v;
+      }, pool);
+      assertEquals("ok", answers.get(0));
+      assertTrue(answers.get(1).contains("ERROR"));
+    } finally {
+      pool.shutdown();
+    }
+  }
+
+  @Test
+  void logReasonNeverCarriesTheText() {
+    assertEquals("IOException HTTP 403", App.reason(new IOException("HTTP 403: {\"msg\":\"causale con dati\"}")));
+    assertEquals("IOException AI_INVALID_JSON", App.reason(new IOException("AI_INVALID_JSON: PAGAMENTO MARIO ROSSI")));
+    assertEquals("IllegalArgumentException", App.reason(new IllegalArgumentException("unknown type: x")));
+  }
 }
